@@ -40,7 +40,6 @@ nav.tabs a.on{background:var(--gold-soft);color:var(--ink)}
 .hero .sub{color:#73593F}
 .hero .btns{margin-top:18px}.hero .btns a{flex:1}
 .tile{text-decoration:none;color:inherit;display:block}
-.full{grid-column:1/-1}
 .tile .lbl{font-size:14px;font-weight:700;color:var(--mute);line-height:1.25}
 .tile .val{font-family:var(--disp);font-weight:600;font-size:27px;margin:8px 0 4px}
 .tile .note{font-size:13px;color:var(--mute);line-height:1.35}.tile .bar{margin:8px 0 6px}
@@ -148,7 +147,7 @@ function sub(a){return a.filter(Boolean).join(' · ')}
 function item(o){return '<div class="it">'+o.sw+'<div><div class="t">'+esc(o.t)+'</div>'+(o.s?'<div class="sub">'+esc(o.s)+'</div>':'')+'</div><div><div class="a '+(o.c||'')+'">'+o.a+'</div>'+(o.b||'')+'</div></div>'}
 function acts(k,id){return '<div class="acts"><button class="icon" data-act="edit-'+k+'" data-id="'+esc(id)+'" aria-label="Editar">'+IC.edit+'</button><button class="icon" data-act="del-'+k+'" data-id="'+esc(id)+'" aria-label="Eliminar">'+IC.del+'</button></div>'}
 var tab=hashTab(), editVenta=null, editGasto=null, pendingDel=null, lastProd=null;
-var fV={prod:'',q:''}, fG={socia:'',cat:''};
+var fV={prod:'',q:''}, fG={socia:'',cat:''}, verEmp=false;
 var KEY='', queue=[], busy=false, conn='pending', loaded=false, sheetUrl='', authErr=false;
 function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -264,10 +263,12 @@ function vResumen(){
   function nm(k){return MES[k.slice(5)-1]}
   var m=mes(hoy), ant=S.ventas.map(function(v){return v.fecha.slice(0,7)}).filter(function(k){return k&&k<hoy}).sort().pop();
   var nota=m.v||m.g?'Ventas '+fmt(m.v)+(m.g?', gastos '+fmt(m.g):''):'Aún sin movimientos'+(ant?'. En '+nm(ant)+': '+fmtS(mes(ant).t):'');
+  var nv=S.ventas.filter(function(v){return v.tipo!=='regalo'}).length, ng=S.gastos.filter(function(g){return g.socia===EMP}).length;
   var h=vPreg(f)+vHero(f,'<div class="btns"><a class="btn" href="#ventas">Anotar venta</a><a class="btn ghost" href="#gastos">Anotar gasto</a></div>');
-  h+='<div class="duo mt"><a class="card tile" href="#cuenta"><div class="lbl">Ganancias en total</div><div class="val '+(f.gan<0?'neg':'pos')+'">'+fmtS(f.gan)+'</div><div class="note">Ventas '+fmt(f.ventas)+', gastos '+fmt(f.gCta)+'</div></a>'
+  h+='<div class="duo mt"><a class="card tile" href="#ventas"><div class="lbl">Ventas totales</div><div class="val">'+fmt(f.ventas)+'</div><div class="note">'+nv+' unidad'+(nv===1?'':'es')+' vendida'+(nv===1?'':'s')+'</div></a>'
+   +'<a class="card tile" href="#gastos" data-act="gsasi"><div class="lbl">Gastos de SA&amp;SI</div><div class="val">'+fmt(f.gCta)+'</div><div class="note">'+(ng?ng+' gasto'+(ng===1?'':'s')+' con plata de la empresa':'Aún sin gastos de la empresa')+'</div></a>'
    +'<a class="card tile" href="#cuenta"><div class="lbl">Ganancia de '+nm(hoy)+'</div><div class="val '+(m.t<0?'neg':'pos')+'">'+fmtS(m.t)+'</div><div class="note">'+nota+'</div></a>'
-   +'<a class="card tile full" href="#cuenta"><div class="lbl">Inversión por devolver</div><div class="val">'+fmtS(f.deuda)+'</div><div class="bar s"><i style="width:'+pct(f.rec,f.inv)+'%"></i></div><div class="note">'+(f.inv?Math.round(f.rec/f.inv*100):0)+'% devuelto</div></a></div>';
+   +'<a class="card tile" href="#cuenta"><div class="lbl">Inversión por devolver</div><div class="val">'+fmtS(f.deuda)+'</div><div class="bar s"><i style="width:'+pct(f.rec,f.inv)+'%"></i></div><div class="note">'+(f.inv?Math.round(f.rec/f.inv*100):0)+'% devuelto</div></a></div>';
   var mov=S.ventas.map(function(v){return {fecha:v.fecha,ord:v.ord,sw:sw(v.modelo),t:pname(v.producto)+' '+v.modelo,s:sub([v.cliente,fcorta(v.fecha)]),a:v.tipo==='regalo'?'Regalo':fmt(v.precio)}})
    .concat(S.gastos.map(function(g){return {fecha:g.fecha,ord:g.ord,sw:SW_G,t:g.desc,s:sub(['Gasto',fcorta(g.fecha)]),a:fmtS(-g.monto),c:'neg'}})).sort(byDate).slice(0,4);
   h+='<div class="card mt"><h3>Lo último</h3>'+(mov.length?mov.map(item).join(''):'<div class="empty">Anota la primera venta para empezar</div>')+'</div>';
@@ -413,6 +414,7 @@ root.addEventListener('click',function(ev){
   else if(a==='del-g'){pendingDel={k:'g',id:id};render()}
   else if(a==='del-m'){pendingDel={k:'m',id:id};render()}
   else if(a==='asig'){var ga=S.gastos.find(function(x){return x.id===id});if(!ga)return;ga.socia=b.dataset.n;render();send({action:'upsert',tab:'Gastos',row:ga})}
+  else if(a==='gsasi')verEmp=true;
   else if(a==='cancel-del'){pendingDel=null;render()}
   else if(a==='retry'){conn='pending';if(queue.length)flush();else load();render()}
   else if(a==='reload'){if(queue.length)flush();else load()}
@@ -491,7 +493,7 @@ root.addEventListener('submit',function(ev){
     render();send(productosOp());
   }
 });
-window.addEventListener('hashchange',function(){tab=hashTab();editVenta=null;editGasto=null;render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',function(){tab=hashTab();fG={socia:verEmp?EMP:'',cat:''};verEmp=false;editVenta=null;editGasto=null;render();window.scrollTo(0,0)});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&loaded&&!queue.length&&!formBusy())load()});
 window.addEventListener('beforeunload',function(e){if(queue.length){e.preventDefault();e.returnValue=''}});
 
