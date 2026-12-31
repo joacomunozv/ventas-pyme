@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-title" content="SA&amp;SI">
 <meta name="theme-color" content="#FAF6F1">
 <title>SA&amp;SI · Ventas y gastos</title>
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="icon-512.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -149,7 +149,7 @@ function vLogin(){
 function render(){
   if(!KEY||!API){root.innerHTML=vLogin();return}
   if(!loaded){root.innerHTML='<p class="loading">'+(conn==='error'?'No se pudo conectar con Google Sheets. <button class="ghost sm" data-act="reload">Reintentar</button>':'Cargando datos…')+'</p>';return}
-  var h=['<div class="wrap"><header class="top"><div class="brand"><img src="apple-touch-icon.png" alt="SA&amp;SI"><div><h1>Control de ventas</h1><div class="sub">Ventas, gastos e inventario'+(sheetUrl&&/^https:\/\//.test(sheetUrl)?' · <a href="'+esc(sheetUrl)+'" target="_blank" rel="noopener" style="color:inherit">Abrir Google Sheet</a>':'')+'</div></div></div>'
+  var h=['<div class="wrap"><header class="top"><div class="brand"><img src="apple-touch-icon.png?v=2" alt="SA&amp;SI"><div><h1>Control de ventas</h1><div class="sub">Ventas, gastos e inventario'+(sheetUrl&&/^https:\/\//.test(sheetUrl)?' · <a href="'+esc(sheetUrl)+'" target="_blank" rel="noopener" style="color:inherit">Abrir Google Sheet</a>':'')+'</div></div></div>'
    +'<div class="btns" style="align-items:center">'+statusHtml()+'<button class="ghost sm" data-act="reload" title="Traer los últimos datos">↻ Actualizar</button></div></header>'];
   h.push('<nav class="tabs">'+TABS.map(function(t){return '<a href="#'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</a>'}).join('')+'</nav>');
   if(conn==='error'&&queue.length)h.push('<div class="banner">Hay '+queue.length+' cambio'+(queue.length===1?'':'s')+' sin guardar en Google Sheets. Revisa la conexión y pulsa <b>reintentar</b>; no cierres la app hasta que se guarden.</div>');
@@ -180,7 +180,7 @@ function vCaja(f){
   function ln(t,v,sg){return v?'<div class="ln"><span>'+t+'</span><span class="num '+(sg<0?'neg':'')+'">'+(sg<0?'−':'+')+fmt(v)+'</span></div>':''}
   var h='';
   if(f.sin.length)h+=f.sin.map(function(g){return '<div class="ask">¿Quién pagó <b>'+esc(g.desc)+'</b> ('+fmt(g.monto)+')? Mientras no se indique, no se descuenta de la cuenta.<div class="btns">'+[EMP].concat(S.socias).map(function(n){return '<button class="ghost sm" data-act="asig" data-id="'+esc(g.id)+'" data-n="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div></div>'}).join('');
-  h+='<div class="card caja"><div class="lbl">Plata en la cuenta SA&amp;SI</div><div class="val '+(f.caja<0?'neg':'')+'">'+fmtS(f.caja)+'</div><div class="sub">Sin descontar la inversión que se les debe a las socias.</div>'
+  h+='<div class="card caja"><div class="lbl">Caja · plata en la cuenta SA&amp;SI</div><div class="val '+(f.caja<0?'neg':'')+'">'+fmtS(f.caja)+'</div><div class="sub">Sin descontar la inversión que se les debe a las socias.</div>'
    +ln('Ventas recibidas en la cuenta',f.vCta,1)+ln('Ventas traspasadas por socias',f.tra,1)+ln('Aportes de socias',f.apo,1)+ln('Gastos pagados por SA&amp;SI',f.gCta,-1)+ln('Inversión devuelta',f.dev,-1)
    +(mano.length?'<div class="sub mt">Fuera de la cuenta: '+mano.map(function(x){return esc(x.n)+' tiene '+fmt(x.mano)}).join(' y ')+' de ventas que recibió directo.'+(tab==='cuenta'?'':' <a href="#cuenta" style="color:inherit">Ver cuenta</a>')+'</div>':'')+'</div>';
   return h;
