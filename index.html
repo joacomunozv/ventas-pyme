@@ -40,6 +40,7 @@ nav.tabs a.on{background:var(--gold-soft);color:var(--ink)}
 .hero .sub{color:#73593F}
 .hero .btns{margin-top:18px}.hero .btns a{flex:1}
 .tile{text-decoration:none;color:inherit;display:block}
+.full{grid-column:1/-1}
 .tile .lbl{font-size:14px;font-weight:700;color:var(--mute);line-height:1.25}
 .tile .val{font-family:var(--disp);font-weight:600;font-size:27px;margin:8px 0 4px}
 .tile .note{font-size:13px;color:var(--mute);line-height:1.35}.tile .bar{margin:8px 0 6px}
@@ -115,8 +116,8 @@ var API_FIJA='https://script.google.com/macros/s/AKfycbxwl_PFVoiJDyNsUwQmp9yQJby
 var API='';
 var EMP='SA&SI';
 // Movimientos entre la cuenta y las socias: se guardan en la pestaña Gastos con estas categorías, pero no son gastos.
-var DEV='Devolución a socia', APO='Aporte a la cuenta', TRA='Traspaso de ventas';
-var MOVS=[DEV,APO,TRA];
+var DEV='Devolución a socia', APO='Aporte a la cuenta';
+var MOVS=[DEV,APO];
 var S={socias:[],categorias:[],productos:[],ventas:[],gastos:[],movs:[]};
 var root=document.getElementById('root');
 var TABS=[['resumen','Resumen'],['ventas','Ventas'],['gastos','Gastos'],['cuenta','Cuenta'],['inventario','Inventario']];
@@ -203,14 +204,14 @@ function esSocia(n){return S.socias.indexOf(n)>=0}
 function fin(){
   var P=function(v){return v.precio},M=function(g){return g.monto};
   function mv(cat,n){return sum(S.movs.filter(function(m){return m.cat===cat&&(!n||m.socia===n)}),M)}
-  var f={ventas:sum(S.ventas,P),vCta:sum(S.ventas.filter(function(v){return !esSocia(v.socia)}),P),
+  var f={ventas:sum(S.ventas,P),
     gCta:sum(S.gastos.filter(function(g){return g.socia===EMP}),M),
     sin:S.gastos.filter(function(g){return g.socia!==EMP&&!esSocia(g.socia)}),
-    dev:mv(DEV),apo:mv(APO),tra:mv(TRA)};
-  f.caja=f.vCta+f.apo+f.tra-f.gCta-f.dev;
+    dev:mv(DEV),apo:mv(APO)};
+  f.caja=f.ventas+f.apo-f.gCta-f.dev;
   f.soc=S.socias.map(function(n){
-    var g=sum(S.gastos.filter(function(x){return x.socia===n}),M),v=sum(S.ventas.filter(function(x){return x.socia===n}),P);
-    var o={n:n,puso:g+mv(APO,n),mano:v-mv(TRA,n)};o.rec=o.mano+mv(DEV,n);o.debe=o.puso-o.rec;return o});
+    var g=sum(S.gastos.filter(function(x){return x.socia===n}),M);
+    var o={n:n,puso:g+mv(APO,n),rec:mv(DEV,n)};o.debe=o.puso-o.rec;return o});
   f.inv=sum(f.soc,function(x){return x.puso});f.rec=sum(f.soc,function(x){return x.rec});f.deuda=f.inv-f.rec;
   f.gan=f.ventas-f.gCta;
   return f;
@@ -219,10 +220,6 @@ function vPreg(f){
   return f.sin.map(function(g){return '<div class="ask">¿Quién pagó <b>'+esc(g.desc)+'</b> ('+fmt(g.monto)+')? Mientras no se indique, no se descuenta de la caja.<div class="btns">'+[EMP].concat(S.socias).map(function(n){return '<button class="ghost sm" data-act="asig" data-id="'+esc(g.id)+'" data-n="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div></div>'}).join('');
 }
 function vHero(f,extra){return '<div class="hero"><div class="lbl">Caja SA&amp;SI</div><div class="val '+(f.caja<0?'neg':'')+'">'+fmtS(f.caja)+'</div><div class="sub">Lo que hay en la cuenta, sin contar la inversión por devolver</div>'+(extra||'')+'</div>'}
-function vDetalle(f){
-  function ln(t,v,sg){return v?'<div class="ln"><span>'+t+'</span><span class="num '+(sg<0?'neg':'')+'">'+(sg<0?'−':'+')+fmt(v)+'</span></div>':''}
-  return '<div class="card mt"><h3>De dónde sale</h3>'+ln('Ventas recibidas en la cuenta',f.vCta,1)+ln('Ventas traspasadas por socias',f.tra,1)+ln('Aportes de socias',f.apo,1)+ln('Gastos pagados por SA&amp;SI',f.gCta,-1)+ln('Inversión devuelta',f.dev,-1)+'</div>';
-}
 function vInversion(f){
   var p=f.inv?Math.round(f.rec/f.inv*100):0, neto=f.caja-f.deuda;
   return '<div class="card"><h3>Inversión de las socias</h3><div class="row"><span>Recuperado '+fmt(f.rec)+' de '+fmt(f.inv)+'</span><span class="num">'+p+'%</span><div class="bar s"><i style="width:'+pct(f.rec,f.inv)+'%"></i></div></div>'
@@ -241,16 +238,15 @@ function vMeses(){
     return '<div class="mes"><div class="hd"><span>'+n+'</span><b class="num '+(x.v-x.g<0?'neg':'pos')+'">'+fmtS(x.v-x.g)+'</b></div><div class="bar s"><i style="width:'+pct(x.v,mx)+'%"></i></div>'+(x.g?'<div class="bar n"><i style="width:'+pct(x.g,mx)+'%"></i></div>':'')+'<div class="sub">Ventas '+fmt(x.v)+' · Gastos '+fmt(x.g)+'</div></div>'}).join(''):'<div class="empty">Aún no hay ventas</div>')+'</div>';
 }
 function vCuenta(){
-  var f=fin(), h=vPreg(f)+vHero(f)+vDetalle(f);
-  f.soc.forEach(function(x){if(x.mano>0)h+='<div class="ask mt" style="margin-bottom:0">'+esc(x.n)+' recibió '+fmt(x.mano)+' de ventas y hoy cuentan como inversión recuperada. ¿Esa plata ya está en la cuenta?<div class="btns"><button class="ghost sm" data-act="tras" data-n="'+esc(x.n)+'" data-m="'+x.mano+'">Sí, ya está en la cuenta</button></div></div>'});
+  var f=fin(), h=vPreg(f)+vHero(f);
   h+='<div class="mt">'+vInversion(f)+'</div><div class="mt">'+vMeses()+'</div>';
   h+='<div class="card mt"><h3>Mover plata entre la cuenta y una socia</h3><form class="f" id="fm" autocomplete="off">'
-   +'<label class="w2">Movimiento<select name="cat"><option value="'+DEV+'">Devolver inversión a una socia</option><option value="'+APO+'">Una socia aporta plata nueva</option><option value="'+TRA+'">Una socia traspasa ventas que recibió</option></select></label>'
+   +'<label class="w2">Movimiento<select name="cat"><option value="'+DEV+'">Devolver inversión a una socia</option><option value="'+APO+'">Una socia aporta plata nueva</option></select></label>'
    +'<label>Socia<select name="socia">'+S.socias.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select></label>'
    +'<label>Monto (CLP)<input name="monto" inputmode="numeric" placeholder="50000"></label>'
    +'<label>Fecha<input type="date" name="fecha" value="'+today()+'"></label>'
    +'<label>Nota<input name="desc" placeholder="Opcional"></label><div class="btns"><button type="submit">Registrar</button></div></form></div>';
-  var l=S.ventas.filter(function(v){return v.precio&&!esSocia(v.socia)}).map(function(v){return {fecha:v.fecha,ord:v.ord,t:pname(v.producto)+' '+v.modelo,m:v.precio,w:sw(v.modelo)}})
+  var l=S.ventas.filter(function(v){return v.precio}).map(function(v){return {fecha:v.fecha,ord:v.ord,t:pname(v.producto)+' '+v.modelo,m:v.precio,w:sw(v.modelo)}})
    .concat(S.gastos.filter(function(g){return g.socia===EMP}).map(function(g){return {fecha:g.fecha,ord:g.ord,t:g.desc,m:-g.monto,w:SW_G}}))
    .concat(S.movs.map(function(x){return {fecha:x.fecha,ord:x.ord,t:x.cat+' · '+x.socia+(x.desc&&x.desc!==x.cat?' · '+x.desc:''),m:x.cat===DEV?-x.monto:x.monto,id:x.id,w:SW_M}})).sort(byDate);
   h+='<div class="card mt"><h3>Movimientos de la cuenta</h3>'+(l.length?l.map(function(x){return item({sw:x.w,t:x.t,s:fcorta(x.fecha),a:fmtS(x.m),c:x.m<0?'neg':'',b:x.id?'<div class="acts"><button class="icon" data-act="del-m" data-id="'+esc(x.id)+'" aria-label="Eliminar">'+IC.del+'</button></div>':''})}).join(''):'<div class="empty">Sin movimientos</div>')+'</div>';
@@ -269,8 +265,9 @@ function vResumen(){
   var m=mes(hoy), ant=S.ventas.map(function(v){return v.fecha.slice(0,7)}).filter(function(k){return k&&k<hoy}).sort().pop();
   var nota=m.v||m.g?'Ventas '+fmt(m.v)+(m.g?', gastos '+fmt(m.g):''):'Aún sin movimientos'+(ant?'. En '+nm(ant)+': '+fmtS(mes(ant).t):'');
   var h=vPreg(f)+vHero(f,'<div class="btns"><a class="btn" href="#ventas">Anotar venta</a><a class="btn ghost" href="#gastos">Anotar gasto</a></div>');
-  h+='<div class="duo mt"><a class="card tile" href="#cuenta"><div class="lbl">Ganancia de '+nm(hoy)+'</div><div class="val '+(m.t<0?'neg':'pos')+'">'+fmtS(m.t)+'</div><div class="note">'+nota+'</div></a>'
-   +'<a class="card tile" href="#cuenta"><div class="lbl">Inversión por devolver</div><div class="val">'+fmtS(f.deuda)+'</div><div class="bar s"><i style="width:'+pct(f.rec,f.inv)+'%"></i></div><div class="note">'+(f.inv?Math.round(f.rec/f.inv*100):0)+'% devuelto</div></a></div>';
+  h+='<div class="duo mt"><a class="card tile" href="#cuenta"><div class="lbl">Ganancias en total</div><div class="val '+(f.gan<0?'neg':'pos')+'">'+fmtS(f.gan)+'</div><div class="note">Ventas '+fmt(f.ventas)+', gastos '+fmt(f.gCta)+'</div></a>'
+   +'<a class="card tile" href="#cuenta"><div class="lbl">Ganancia de '+nm(hoy)+'</div><div class="val '+(m.t<0?'neg':'pos')+'">'+fmtS(m.t)+'</div><div class="note">'+nota+'</div></a>'
+   +'<a class="card tile full" href="#cuenta"><div class="lbl">Inversión por devolver</div><div class="val">'+fmtS(f.deuda)+'</div><div class="bar s"><i style="width:'+pct(f.rec,f.inv)+'%"></i></div><div class="note">'+(f.inv?Math.round(f.rec/f.inv*100):0)+'% devuelto</div></a></div>';
   var mov=S.ventas.map(function(v){return {fecha:v.fecha,ord:v.ord,sw:sw(v.modelo),t:pname(v.producto)+' '+v.modelo,s:sub([v.cliente,fcorta(v.fecha)]),a:v.tipo==='regalo'?'Regalo':fmt(v.precio)}})
    .concat(S.gastos.map(function(g){return {fecha:g.fecha,ord:g.ord,sw:SW_G,t:g.desc,s:sub(['Gasto',fcorta(g.fecha)]),a:fmtS(-g.monto),c:'neg'}})).sort(byDate).slice(0,4);
   h+='<div class="card mt"><h3>Lo último</h3>'+(mov.length?mov.map(item).join(''):'<div class="empty">Anota la primera venta para empezar</div>')+'</div>';
@@ -289,8 +286,7 @@ function vVentas(){
    +'<label>Producto<select name="producto" id="v-prod">'+prodOpts(p)+'</select></label>'
    +'<label>Modelo<select name="modelo" id="v-mod">'+modOpts(p,e&&e.modelo)+'</select></label>'
    +'<label class="w2">Cliente<input name="cliente" value="'+esc(e?e.cliente:'')+'" placeholder="¿A quién se vendió?"></label>'
-   +'<label>Precio (CLP)<input name="precio" inputmode="numeric" value="'+(e&&e.precio?e.precio:'')+'" placeholder="40000"></label>'
-   +'<label>¿Quién recibió la plata?<select name="socia">'+pagaOpts(e&&e.socia||EMP)+'</select></label>'
+   +'<label class="w2">Precio (CLP)<input name="precio" inputmode="numeric" value="'+(e&&e.precio?e.precio:'')+'" placeholder="40000"></label>'
    +'<label class="w2">Nota<input name="nota" value="'+esc(e?e.nota:'')+'" placeholder="Opcional"></label>'
    +'<div class="btns"><button type="submit">'+(e?'Guardar cambios':'Agregar venta')+'</button>'+(e?'<button type="button" class="ghost" data-act="cancel-v">Cancelar</button>':'')+'</div>'
    +'</form></div>';
@@ -306,7 +302,7 @@ function ventasTbl(){
   if(fV.prod)l=l.filter(function(v){return v.producto===fV.prod});
   if(fV.q){var q=fV.q.toLowerCase();l=l.filter(function(v){return ((v.cliente||'')+' '+v.modelo+' '+(v.nota||'')).toLowerCase().indexOf(q)>=0})}
   if(!l.length)return '<div class="empty">No hay ventas que coincidan.</div>';
-  return l.map(function(v){return item({sw:sw(v.modelo),t:pname(v.producto)+' '+v.modelo,s:sub([v.cliente,fcorta(v.fecha),esSocia(v.socia)?'recibió '+v.socia:'',v.nota]),a:v.tipo==='regalo'?'Regalo':fmt(v.precio),b:acts('v',v.id)})}).join('')
+  return l.map(function(v){return item({sw:sw(v.modelo),t:pname(v.producto)+' '+v.modelo,s:sub([v.cliente,fcorta(v.fecha),v.nota]),a:v.tipo==='regalo'?'Regalo':fmt(v.precio),b:acts('v',v.id)})}).join('')
    +'<div class="tot"><span>'+l.length+' registro'+(l.length===1?'':'s')+'</span><span class="num">'+fmt(sum(l,function(v){return v.precio}))+'</span></div>';
 }
 /* ---------- GASTOS ---------- */
@@ -417,7 +413,6 @@ root.addEventListener('click',function(ev){
   else if(a==='del-g'){pendingDel={k:'g',id:id};render()}
   else if(a==='del-m'){pendingDel={k:'m',id:id};render()}
   else if(a==='asig'){var ga=S.gastos.find(function(x){return x.id===id});if(!ga)return;ga.socia=b.dataset.n;render();send({action:'upsert',tab:'Gastos',row:ga})}
-  else if(a==='tras')guardarMov({fecha:today(),desc:'',monto:+b.dataset.m,socia:b.dataset.n,cat:TRA});
   else if(a==='cancel-del'){pendingDel=null;render()}
   else if(a==='retry'){conn='pending';if(queue.length)flush();else load();render()}
   else if(a==='reload'){if(queue.length)flush();else load()}
@@ -459,7 +454,7 @@ root.addEventListener('submit',function(ev){
     KEY=d.k;lsSet('pyme_k',KEY);render();load();return;
   }
   if(f.id==='fv'){
-    var r={fecha:d.fecha||'',producto:d.producto,modelo:d.modelo||'',cliente:d.cliente,precio:d.tipo==='regalo'?0:monto(d.precio),socia:d.socia,tipo:d.tipo,nota:d.nota};
+    var r={fecha:d.fecha||'',producto:d.producto,modelo:d.modelo||'',cliente:d.cliente,precio:d.tipo==='regalo'?0:monto(d.precio),socia:EMP,tipo:d.tipo,nota:d.nota};
     if(!r.modelo)return bad('modelo');
     if(r.tipo==='venta'&&!r.precio)return bad('precio');
     var rec;
